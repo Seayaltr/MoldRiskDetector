@@ -1,0 +1,16 @@
+[Unit]
+Description=MoldGuard SenseHAT Mold Risk Monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/mold-guard/device
+Environment=MOLD_GUARD_CONFIG=/home/pi/mold-guard/device/config.json
+ExecStart=/usr/bin/python3 /home/pi/mold-guard/device/mold_guard.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

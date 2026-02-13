@@ -1,0 +1,15 @@
+﻿# Python
+__pycache__/
+*.pyc
+.env
+.venv/
+**/.venv/
+
+# Node (just in case)
+node_modules/
+**/node_modules/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

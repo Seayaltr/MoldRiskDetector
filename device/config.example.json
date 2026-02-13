@@ -1,0 +1,10 @@
+{
+  "thingName": "MoldGuardBathroom01",
+  "endpoint": "YOUR-ATS-ENDPOINT.iot.ap-southeast-1.amazonaws.com",
+  "certPath": "/home/pi/certs/device.pem.crt",
+  "keyPath": "/home/pi/certs/private.pem.key",
+  "caPath": "/home/pi/certs/AmazonRootCA1.pem",
+  "publishTopic": "moldguard/telemetry",
+  "shadowName": null,
+  "sampleSeconds": 60
+}

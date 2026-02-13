@@ -1,0 +1,1831 @@
+{
+ "Parameters": {
+  "ThingName": {
+   "Type": "String",
+   "Default": "MoldGuardBathroom01",
+   "Description": "IoT Thing allowed for shadow updates from API."
+  },
+  "BootstrapVersion": {
+   "Type": "AWS::SSM::Parameter::Value<String>",
+   "Default": "/cdk-bootstrap/hnb659fds/version",
+   "Description": "Version of the CDK Bootstrap resources in this environment, automatically retrieved from SSM Parameter Store. [cdk:skip]"
+  }
+ },
+ "Resources": {
+  "TelemetryTableB87F4322": {
+   "Type": "AWS::DynamoDB::Table",
+   "Properties": {
+    "AttributeDefinitions": [
+     {
+      "AttributeName": "thingName",
+      "AttributeType": "S"
+     },
+     {
+      "AttributeName": "ts",
+      "AttributeType": "S"
+     }
+    ],
+    "BillingMode": "PAY_PER_REQUEST",
+    "KeySchema": [
+     {
+      "AttributeName": "thingName",
+      "KeyType": "HASH"
+     },
+     {
+      "AttributeName": "ts",
+      "KeyType": "RANGE"
+     }
+    ],
+    "SSESpecification": {
+     "SSEEnabled": true
+    }
+   },
+   "UpdateReplacePolicy": "Delete",
+   "DeletionPolicy": "Delete",
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/TelemetryTable/Resource"
+   }
+  },
+  "MoldAlertsTopic09CDF669": {
+   "Type": "AWS::SNS::Topic",
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldAlertsTopic/Resource"
+   }
+  },
+  "MoldAlertsTopicYOUREMAILexamplecom640446CA": {
+   "Type": "AWS::SNS::Subscription",
+   "Properties": {
+    "Endpoint": "YOUR_EMAIL@example.com",
+    "Protocol": "email",
+    "TopicArn": {
+     "Ref": "MoldAlertsTopic09CDF669"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldAlertsTopic/YOUR_EMAIL@example.com/Resource"
+   }
+  },
+  "IngestToDynamoFnServiceRole32903422": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/IngestToDynamoFn/ServiceRole/Resource"
+   }
+  },
+  "IngestToDynamoFnServiceRoleDefaultPolicy988268AE": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchWriteItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "TelemetryTableB87F4322",
+          "Arn"
+         ]
+        },
+        {
+         "Ref": "AWS::NoValue"
+        }
+       ]
+      },
+      {
+       "Action": "sns:Publish",
+       "Effect": "Allow",
+       "Resource": {
+        "Ref": "MoldAlertsTopic09CDF669"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "IngestToDynamoFnServiceRoleDefaultPolicy988268AE",
+    "Roles": [
+     {
+      "Ref": "IngestToDynamoFnServiceRole32903422"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/IngestToDynamoFn/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "IngestToDynamoFn4F929FC4": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE_NAME": {
+       "Ref": "TelemetryTableB87F4322"
+      },
+      "ALERTS_TOPIC_ARN": {
+       "Ref": "MoldAlertsTopic09CDF669"
+      }
+     }
+    },
+    "Handler": "ingest_to_dynamo.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "IngestToDynamoFnServiceRole32903422",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.11",
+    "Timeout": 10
+   },
+   "DependsOn": [
+    "IngestToDynamoFnServiceRoleDefaultPolicy988268AE",
+    "IngestToDynamoFnServiceRole32903422"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/IngestToDynamoFn/Resource",
+    "aws:asset:path": "asset.07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "IngestToDynamoFnAllowIotInvoke0162DB82": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "IngestToDynamoFn4F929FC4",
+      "Arn"
+     ]
+    },
+    "Principal": "iot.amazonaws.com"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/IngestToDynamoFn/AllowIotInvoke"
+   }
+  },
+  "TelemetryRule": {
+   "Type": "AWS::IoT::TopicRule",
+   "Properties": {
+    "TopicRulePayload": {
+     "Actions": [
+      {
+       "Lambda": {
+        "FunctionArn": {
+         "Fn::GetAtt": [
+          "IngestToDynamoFn4F929FC4",
+          "Arn"
+         ]
+        }
+       }
+      }
+     ],
+     "AwsIotSqlVersion": "2016-03-23",
+     "RuleDisabled": false,
+     "Sql": "SELECT * FROM 'moldguard/telemetry'"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/TelemetryRule"
+   }
+  },
+  "MoldGuardUsers8F25A29F": {
+   "Type": "AWS::Cognito::UserPool",
+   "Properties": {
+    "AccountRecoverySetting": {
+     "RecoveryMechanisms": [
+      {
+       "Name": "verified_phone_number",
+       "Priority": 1
+      },
+      {
+       "Name": "verified_email",
+       "Priority": 2
+      }
+     ]
+    },
+    "AdminCreateUserConfig": {
+     "AllowAdminCreateUserOnly": false
+    },
+    "AutoVerifiedAttributes": [
+     "email"
+    ],
+    "EmailVerificationMessage": "The verification code to your new account is {####}",
+    "EmailVerificationSubject": "Verify your new account",
+    "Policies": {
+     "PasswordPolicy": {
+      "MinimumLength": 8,
+      "RequireLowercase": true,
+      "RequireNumbers": true,
+      "RequireUppercase": true
+     }
+    },
+    "SmsVerificationMessage": "The verification code to your new account is {####}",
+    "UsernameAttributes": [
+     "email"
+    ],
+    "VerificationMessageTemplate": {
+     "DefaultEmailOption": "CONFIRM_WITH_CODE",
+     "EmailMessage": "The verification code to your new account is {####}",
+     "EmailSubject": "Verify your new account",
+     "SmsMessage": "The verification code to your new account is {####}"
+    }
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardUsers/Resource"
+   }
+  },
+  "MoldGuardUserPoolClientD7C3077B": {
+   "Type": "AWS::Cognito::UserPoolClient",
+   "Properties": {
+    "AllowedOAuthFlows": [
+     "implicit",
+     "code"
+    ],
+    "AllowedOAuthFlowsUserPoolClient": true,
+    "AllowedOAuthScopes": [
+     "profile",
+     "phone",
+     "email",
+     "openid",
+     "aws.cognito.signin.user.admin"
+    ],
+    "CallbackURLs": [
+     "https://example.com"
+    ],
+    "ExplicitAuthFlows": [
+     "ALLOW_USER_PASSWORD_AUTH",
+     "ALLOW_USER_SRP_AUTH",
+     "ALLOW_REFRESH_TOKEN_AUTH"
+    ],
+    "SupportedIdentityProviders": [
+     "COGNITO"
+    ],
+    "UserPoolId": {
+     "Ref": "MoldGuardUsers8F25A29F"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardUserPoolClient/Resource"
+   }
+  },
+  "ApiGetLatestFnServiceRole7B0AE2C7": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiGetLatestFn/ServiceRole/Resource"
+   }
+  },
+  "ApiGetLatestFnServiceRoleDefaultPolicy7E1F8E08": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "TelemetryTableB87F4322",
+          "Arn"
+         ]
+        },
+        {
+         "Ref": "AWS::NoValue"
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ApiGetLatestFnServiceRoleDefaultPolicy7E1F8E08",
+    "Roles": [
+     {
+      "Ref": "ApiGetLatestFnServiceRole7B0AE2C7"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiGetLatestFn/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "ApiGetLatestFn5D9CC745": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE_NAME": {
+       "Ref": "TelemetryTableB87F4322"
+      }
+     }
+    },
+    "Handler": "api_get_latest.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "ApiGetLatestFnServiceRole7B0AE2C7",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.11",
+    "Timeout": 10
+   },
+   "DependsOn": [
+    "ApiGetLatestFnServiceRoleDefaultPolicy7E1F8E08",
+    "ApiGetLatestFnServiceRole7B0AE2C7"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiGetLatestFn/Resource",
+    "aws:asset:path": "asset.07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "ApiGetRangeFnServiceRole2DD3FCEA": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiGetRangeFn/ServiceRole/Resource"
+   }
+  },
+  "ApiGetRangeFnServiceRoleDefaultPolicy196D9509": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": [
+        "dynamodb:BatchGetItem",
+        "dynamodb:GetRecords",
+        "dynamodb:GetShardIterator",
+        "dynamodb:Query",
+        "dynamodb:GetItem",
+        "dynamodb:Scan",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DescribeTable"
+       ],
+       "Effect": "Allow",
+       "Resource": [
+        {
+         "Fn::GetAtt": [
+          "TelemetryTableB87F4322",
+          "Arn"
+         ]
+        },
+        {
+         "Ref": "AWS::NoValue"
+        }
+       ]
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ApiGetRangeFnServiceRoleDefaultPolicy196D9509",
+    "Roles": [
+     {
+      "Ref": "ApiGetRangeFnServiceRole2DD3FCEA"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiGetRangeFn/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "ApiGetRangeFn3F6A5866": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2.zip"
+    },
+    "Environment": {
+     "Variables": {
+      "TABLE_NAME": {
+       "Ref": "TelemetryTableB87F4322"
+      }
+     }
+    },
+    "Handler": "api_get_range.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "ApiGetRangeFnServiceRole2DD3FCEA",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.11",
+    "Timeout": 10
+   },
+   "DependsOn": [
+    "ApiGetRangeFnServiceRoleDefaultPolicy196D9509",
+    "ApiGetRangeFnServiceRole2DD3FCEA"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiGetRangeFn/Resource",
+    "aws:asset:path": "asset.07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "ApiUpdateShadowFnServiceRole027B2D33": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "lambda.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
+       ]
+      ]
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiUpdateShadowFn/ServiceRole/Resource"
+   }
+  },
+  "ApiUpdateShadowFnServiceRoleDefaultPolicy112841B7": {
+   "Type": "AWS::IAM::Policy",
+   "Properties": {
+    "PolicyDocument": {
+     "Statement": [
+      {
+       "Action": "iot:UpdateThingShadow",
+       "Effect": "Allow",
+       "Resource": {
+        "Fn::Join": [
+         "",
+         [
+          "arn:aws:iot:",
+          {
+           "Ref": "AWS::Region"
+          },
+          ":",
+          {
+           "Ref": "AWS::AccountId"
+          },
+          ":thing/",
+          {
+           "Ref": "ThingName"
+          }
+         ]
+        ]
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "PolicyName": "ApiUpdateShadowFnServiceRoleDefaultPolicy112841B7",
+    "Roles": [
+     {
+      "Ref": "ApiUpdateShadowFnServiceRole027B2D33"
+     }
+    ]
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiUpdateShadowFn/ServiceRole/DefaultPolicy/Resource"
+   }
+  },
+  "ApiUpdateShadowFn6C1207D3": {
+   "Type": "AWS::Lambda::Function",
+   "Properties": {
+    "Code": {
+     "S3Bucket": {
+      "Fn::Sub": "cdk-hnb659fds-assets-${AWS::AccountId}-${AWS::Region}"
+     },
+     "S3Key": "07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2.zip"
+    },
+    "Handler": "api_update_shadow.handler",
+    "Role": {
+     "Fn::GetAtt": [
+      "ApiUpdateShadowFnServiceRole027B2D33",
+      "Arn"
+     ]
+    },
+    "Runtime": "python3.11",
+    "Timeout": 10
+   },
+   "DependsOn": [
+    "ApiUpdateShadowFnServiceRoleDefaultPolicy112841B7",
+    "ApiUpdateShadowFnServiceRole027B2D33"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/ApiUpdateShadowFn/Resource",
+    "aws:asset:path": "asset.07abaa3e7aebef6e63be6be5a8bab1cb44234747645fea3effc0cae68c2deba2",
+    "aws:asset:is-bundled": false,
+    "aws:asset:property": "Code"
+   }
+  },
+  "MoldGuardApi4D3916F7": {
+   "Type": "AWS::ApiGateway::RestApi",
+   "Properties": {
+    "Name": "MoldGuardApi"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Resource"
+   }
+  },
+  "MoldGuardApiCloudWatchRole3ECD07AB": {
+   "Type": "AWS::IAM::Role",
+   "Properties": {
+    "AssumeRolePolicyDocument": {
+     "Statement": [
+      {
+       "Action": "sts:AssumeRole",
+       "Effect": "Allow",
+       "Principal": {
+        "Service": "apigateway.amazonaws.com"
+       }
+      }
+     ],
+     "Version": "2012-10-17"
+    },
+    "ManagedPolicyArns": [
+     {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+       ]
+      ]
+     }
+    ]
+   },
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/CloudWatchRole/Resource"
+   }
+  },
+  "MoldGuardApiAccount181010F0": {
+   "Type": "AWS::ApiGateway::Account",
+   "Properties": {
+    "CloudWatchRoleArn": {
+     "Fn::GetAtt": [
+      "MoldGuardApiCloudWatchRole3ECD07AB",
+      "Arn"
+     ]
+    }
+   },
+   "DependsOn": [
+    "MoldGuardApi4D3916F7"
+   ],
+   "UpdateReplacePolicy": "Retain",
+   "DeletionPolicy": "Retain",
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Account"
+   }
+  },
+  "MoldGuardApiDeployment9C1658FD5099a719a88f89ddb30c8765b5636ac7": {
+   "Type": "AWS::ApiGateway::Deployment",
+   "Properties": {
+    "Description": "Automatically created by the RestApi construct",
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "DependsOn": [
+    "MoldGuardApiOPTIONSD98194E7",
+    "MoldGuardApishadowOPTIONS8A5A8AAB",
+    "MoldGuardApishadow921743AC",
+    "MoldGuardApishadowupdateOPTIONS024A4BEA",
+    "MoldGuardApishadowupdatePOST7B686DF2",
+    "MoldGuardApishadowupdateBC16B859",
+    "MoldGuardApitelemetrylatestGET87CB8DA3",
+    "MoldGuardApitelemetrylatestOPTIONS08A8EB51",
+    "MoldGuardApitelemetrylatest5C83E45F",
+    "MoldGuardApitelemetryOPTIONS4DB6F16F",
+    "MoldGuardApitelemetryrangeGET489FB482",
+    "MoldGuardApitelemetryrangeOPTIONS60ED1217",
+    "MoldGuardApitelemetryrangeFB06866E",
+    "MoldGuardApitelemetry3F96FB92"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Deployment/Resource"
+   }
+  },
+  "MoldGuardApiDeploymentStageprod9235FC3F": {
+   "Type": "AWS::ApiGateway::Stage",
+   "Properties": {
+    "DeploymentId": {
+     "Ref": "MoldGuardApiDeployment9C1658FD5099a719a88f89ddb30c8765b5636ac7"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    },
+    "StageName": "prod"
+   },
+   "DependsOn": [
+    "MoldGuardApiAccount181010F0"
+   ],
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/DeploymentStage.prod/Resource"
+   }
+  },
+  "MoldGuardApiOPTIONSD98194E7": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'GET,POST,OPTIONS'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Fn::GetAtt": [
+      "MoldGuardApi4D3916F7",
+      "RootResourceId"
+     ]
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/OPTIONS/Resource"
+   }
+  },
+  "MoldGuardApitelemetry3F96FB92": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "MoldGuardApi4D3916F7",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "telemetry",
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/Resource"
+   }
+  },
+  "MoldGuardApitelemetryOPTIONS4DB6F16F": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'GET,POST,OPTIONS'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "MoldGuardApitelemetry3F96FB92"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/OPTIONS/Resource"
+   }
+  },
+  "MoldGuardApitelemetrylatest5C83E45F": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "MoldGuardApitelemetry3F96FB92"
+    },
+    "PathPart": "latest",
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/latest/Resource"
+   }
+  },
+  "MoldGuardApitelemetrylatestOPTIONS08A8EB51": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'GET,POST,OPTIONS'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "MoldGuardApitelemetrylatest5C83E45F"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/latest/OPTIONS/Resource"
+   }
+  },
+  "MoldGuardApitelemetrylatestGETApiPermissionMoldGuardStackMoldGuardApi1BDCEB9FGETtelemetrylatest359AEEE5": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ApiGetLatestFn5D9CC745",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "MoldGuardApi4D3916F7"
+       },
+       "/",
+       {
+        "Ref": "MoldGuardApiDeploymentStageprod9235FC3F"
+       },
+       "/GET/telemetry/latest"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/latest/GET/ApiPermission.MoldGuardStackMoldGuardApi1BDCEB9F.GET..telemetry.latest"
+   }
+  },
+  "MoldGuardApitelemetrylatestGETApiPermissionTestMoldGuardStackMoldGuardApi1BDCEB9FGETtelemetrylatest36AEBCA6": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ApiGetLatestFn5D9CC745",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "MoldGuardApi4D3916F7"
+       },
+       "/test-invoke-stage/GET/telemetry/latest"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/latest/GET/ApiPermission.Test.MoldGuardStackMoldGuardApi1BDCEB9F.GET..telemetry.latest"
+   }
+  },
+  "MoldGuardApitelemetrylatestGET87CB8DA3": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "CognitoAuthorizerF3215DBC"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ApiGetLatestFn5D9CC745",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "MoldGuardApitelemetrylatest5C83E45F"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/latest/GET/Resource"
+   }
+  },
+  "MoldGuardApitelemetryrangeFB06866E": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "MoldGuardApitelemetry3F96FB92"
+    },
+    "PathPart": "range",
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/range/Resource"
+   }
+  },
+  "MoldGuardApitelemetryrangeOPTIONS60ED1217": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'GET,POST,OPTIONS'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "MoldGuardApitelemetryrangeFB06866E"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/range/OPTIONS/Resource"
+   }
+  },
+  "MoldGuardApitelemetryrangeGETApiPermissionMoldGuardStackMoldGuardApi1BDCEB9FGETtelemetryrange71135810": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ApiGetRangeFn3F6A5866",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "MoldGuardApi4D3916F7"
+       },
+       "/",
+       {
+        "Ref": "MoldGuardApiDeploymentStageprod9235FC3F"
+       },
+       "/GET/telemetry/range"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/range/GET/ApiPermission.MoldGuardStackMoldGuardApi1BDCEB9F.GET..telemetry.range"
+   }
+  },
+  "MoldGuardApitelemetryrangeGETApiPermissionTestMoldGuardStackMoldGuardApi1BDCEB9FGETtelemetryrange1497C9EC": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ApiGetRangeFn3F6A5866",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "MoldGuardApi4D3916F7"
+       },
+       "/test-invoke-stage/GET/telemetry/range"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/range/GET/ApiPermission.Test.MoldGuardStackMoldGuardApi1BDCEB9F.GET..telemetry.range"
+   }
+  },
+  "MoldGuardApitelemetryrangeGET489FB482": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "CognitoAuthorizerF3215DBC"
+    },
+    "HttpMethod": "GET",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ApiGetRangeFn3F6A5866",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "MoldGuardApitelemetryrangeFB06866E"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/telemetry/range/GET/Resource"
+   }
+  },
+  "MoldGuardApishadow921743AC": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Fn::GetAtt": [
+      "MoldGuardApi4D3916F7",
+      "RootResourceId"
+     ]
+    },
+    "PathPart": "shadow",
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/Resource"
+   }
+  },
+  "MoldGuardApishadowOPTIONS8A5A8AAB": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'GET,POST,OPTIONS'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "MoldGuardApishadow921743AC"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/OPTIONS/Resource"
+   }
+  },
+  "MoldGuardApishadowupdateBC16B859": {
+   "Type": "AWS::ApiGateway::Resource",
+   "Properties": {
+    "ParentId": {
+     "Ref": "MoldGuardApishadow921743AC"
+    },
+    "PathPart": "update",
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/update/Resource"
+   }
+  },
+  "MoldGuardApishadowupdateOPTIONS024A4BEA": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "ApiKeyRequired": false,
+    "AuthorizationType": "NONE",
+    "HttpMethod": "OPTIONS",
+    "Integration": {
+     "IntegrationResponses": [
+      {
+       "ResponseParameters": {
+        "method.response.header.Access-Control-Allow-Headers": "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token,X-Amz-User-Agent'",
+        "method.response.header.Access-Control-Allow-Origin": "'*'",
+        "method.response.header.Access-Control-Allow-Methods": "'GET,POST,OPTIONS'"
+       },
+       "StatusCode": "204"
+      }
+     ],
+     "RequestTemplates": {
+      "application/json": "{ statusCode: 200 }"
+     },
+     "Type": "MOCK"
+    },
+    "MethodResponses": [
+     {
+      "ResponseParameters": {
+       "method.response.header.Access-Control-Allow-Headers": true,
+       "method.response.header.Access-Control-Allow-Origin": true,
+       "method.response.header.Access-Control-Allow-Methods": true
+      },
+      "StatusCode": "204"
+     }
+    ],
+    "ResourceId": {
+     "Ref": "MoldGuardApishadowupdateBC16B859"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/update/OPTIONS/Resource"
+   }
+  },
+  "MoldGuardApishadowupdatePOSTApiPermissionMoldGuardStackMoldGuardApi1BDCEB9FPOSTshadowupdateACD3BF99": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ApiUpdateShadowFn6C1207D3",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "MoldGuardApi4D3916F7"
+       },
+       "/",
+       {
+        "Ref": "MoldGuardApiDeploymentStageprod9235FC3F"
+       },
+       "/POST/shadow/update"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/update/POST/ApiPermission.MoldGuardStackMoldGuardApi1BDCEB9F.POST..shadow.update"
+   }
+  },
+  "MoldGuardApishadowupdatePOSTApiPermissionTestMoldGuardStackMoldGuardApi1BDCEB9FPOSTshadowupdateEA8F5E25": {
+   "Type": "AWS::Lambda::Permission",
+   "Properties": {
+    "Action": "lambda:InvokeFunction",
+    "FunctionName": {
+     "Fn::GetAtt": [
+      "ApiUpdateShadowFn6C1207D3",
+      "Arn"
+     ]
+    },
+    "Principal": "apigateway.amazonaws.com",
+    "SourceArn": {
+     "Fn::Join": [
+      "",
+      [
+       "arn:",
+       {
+        "Ref": "AWS::Partition"
+       },
+       ":execute-api:",
+       {
+        "Ref": "AWS::Region"
+       },
+       ":",
+       {
+        "Ref": "AWS::AccountId"
+       },
+       ":",
+       {
+        "Ref": "MoldGuardApi4D3916F7"
+       },
+       "/test-invoke-stage/POST/shadow/update"
+      ]
+     ]
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/update/POST/ApiPermission.Test.MoldGuardStackMoldGuardApi1BDCEB9F.POST..shadow.update"
+   }
+  },
+  "MoldGuardApishadowupdatePOST7B686DF2": {
+   "Type": "AWS::ApiGateway::Method",
+   "Properties": {
+    "AuthorizationType": "COGNITO_USER_POOLS",
+    "AuthorizerId": {
+     "Ref": "CognitoAuthorizerF3215DBC"
+    },
+    "HttpMethod": "POST",
+    "Integration": {
+     "IntegrationHttpMethod": "POST",
+     "Type": "AWS_PROXY",
+     "Uri": {
+      "Fn::Join": [
+       "",
+       [
+        "arn:",
+        {
+         "Ref": "AWS::Partition"
+        },
+        ":apigateway:",
+        {
+         "Ref": "AWS::Region"
+        },
+        ":lambda:path/2015-03-31/functions/",
+        {
+         "Fn::GetAtt": [
+          "ApiUpdateShadowFn6C1207D3",
+          "Arn"
+         ]
+        },
+        "/invocations"
+       ]
+      ]
+     }
+    },
+    "ResourceId": {
+     "Ref": "MoldGuardApishadowupdateBC16B859"
+    },
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    }
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/MoldGuardApi/Default/shadow/update/POST/Resource"
+   }
+  },
+  "CognitoAuthorizerF3215DBC": {
+   "Type": "AWS::ApiGateway::Authorizer",
+   "Properties": {
+    "IdentitySource": "method.request.header.Authorization",
+    "Name": "MoldGuardStackCognitoAuthorizer7A460C26",
+    "ProviderARNs": [
+     {
+      "Fn::GetAtt": [
+       "MoldGuardUsers8F25A29F",
+       "Arn"
+      ]
+     }
+    ],
+    "RestApiId": {
+     "Ref": "MoldGuardApi4D3916F7"
+    },
+    "Type": "COGNITO_USER_POOLS"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/CognitoAuthorizer/Resource"
+   }
+  },
+  "CDKMetadata": {
+   "Type": "AWS::CDK::Metadata",
+   "Properties": {
+    "Analytics": "v2:deflate64:H4sIAAAAAAAA/1WRTW+DMAyGf0vvadYPTdqVdtptGqLduQrBbb1CjGJHFUP894kALTv5sf3GfpNs9Pp1pVcLc+elLW7LEnPdHsTYm9qfXWq8qUDAK3PnU1s0zlRU5Lo9mryEXhGhU+xYt0eq0cZihEPI2XqsBcn11XneqdJUeWF0+xGcnRRzTsFXyBy1aCrdZjRsjDGlEm0TdZE6xduTYQZhnfRB8Vbvgr2B7AyDQhI9GctCCcrSxaGQbr8ZfEpU9rMePMG+RHAybw2VTpkaL0bgbhrdZsCS1BjNPTGxloIT9Q51SU01zpllBzGXeKMBMmAK3kL0+wlypaJvjjR1xyUjD5eYvHES5Eoef8FHA4+s657n4+v0G9FdetVXkDrI/7FntydX4PBRaSNXci9bvd7ot8UPIy59cIIV6GyIfza2mhFEAgAA"
+   },
+   "Metadata": {
+    "aws:cdk:path": "MoldGuardStack/CDKMetadata/Default"
+   },
+   "Condition": "CDKMetadataAvailable"
+  }
+ },
+ "Outputs": {
+  "MoldGuardApiEndpointD3867BCE": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "MoldGuardApi4D3916F7"
+      },
+      ".execute-api.",
+      {
+       "Ref": "AWS::Region"
+      },
+      ".",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/",
+      {
+       "Ref": "MoldGuardApiDeploymentStageprod9235FC3F"
+      },
+      "/"
+     ]
+    ]
+   }
+  },
+  "ApiBaseUrl": {
+   "Value": {
+    "Fn::Join": [
+     "",
+     [
+      "https://",
+      {
+       "Ref": "MoldGuardApi4D3916F7"
+      },
+      ".execute-api.",
+      {
+       "Ref": "AWS::Region"
+      },
+      ".",
+      {
+       "Ref": "AWS::URLSuffix"
+      },
+      "/",
+      {
+       "Ref": "MoldGuardApiDeploymentStageprod9235FC3F"
+      }
+     ]
+    ]
+   }
+  },
+  "CognitoUserPoolId": {
+   "Value": {
+    "Ref": "MoldGuardUsers8F25A29F"
+   }
+  },
+  "CognitoUserPoolClientId": {
+   "Value": {
+    "Ref": "MoldGuardUserPoolClientD7C3077B"
+   }
+  },
+  "TelemetryTableName": {
+   "Value": {
+    "Ref": "TelemetryTableB87F4322"
+   }
+  },
+  "AlertsTopicArn": {
+   "Value": {
+    "Ref": "MoldAlertsTopic09CDF669"
+   }
+  }
+ },
+ "Conditions": {
+  "CDKMetadataAvailable": {
+   "Fn::Or": [
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "af-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-northeast-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ap-southeast-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "ca-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "cn-north-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "cn-northwest-1"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-north-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "eu-west-3"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "il-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "me-central-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "me-south-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "sa-east-1"
+       ]
+      }
+     ]
+    },
+    {
+     "Fn::Or": [
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-east-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-east-2"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-west-1"
+       ]
+      },
+      {
+       "Fn::Equals": [
+        {
+         "Ref": "AWS::Region"
+        },
+        "us-west-2"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ "Rules": {
+  "CheckBootstrapVersion": {
+   "Assertions": [
+    {
+     "Assert": {
+      "Fn::Not": [
+       {
+        "Fn::Contains": [
+         [
+          "1",
+          "2",
+          "3",
+          "4",
+          "5"
+         ],
+         {
+          "Ref": "BootstrapVersion"
+         }
+        ]
+       }
+      ]
+     },
+     "AssertDescription": "CDK bootstrap stack version 6 required. Please run 'cdk bootstrap' with a recent version of the CDK CLI."
+    }
+   ]
+  }
+ }
+}

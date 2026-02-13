@@ -1,0 +1,4 @@
+sense-hat
+boto3
+awsiotsdk
+python-dateutil

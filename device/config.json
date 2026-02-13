@@ -1,0 +1,13 @@
+{
+  "thingName": "MoldGuardBathroom01",
+  "endpoint": "a3iyubhcl42rn4-ats.iot.ap-southeast-2.amazonaws.com",
+  "certPath": "D:\\VisualStudio\\IoT_Assignment2_SeanLam\\device\\certs\\4b0b077a7288fe521f4e29d999af68ce53eae775b1a4f50eb622645417abbd87-certificate.pem.crt",
+  "keyPath": "D:\\VisualStudio\\IoT_Assignment2_SeanLam\\device\\certs\\4b0b077a7288fe521f4e29d999af68ce53eae775b1a4f50eb622645417abbd87-private.pem.key",
+  "caPath": "D:\\VisualStudio\\IoT_Assignment2_SeanLam\\device\\certs\\AmazonRootCA1.pem",
+  "publishTopic": "moldguard/telemetry",
+  "shadowName": null,
+  "sampleSeconds": 5,
+  "alertRhThreshold": 70,
+  "severeRhThreshold": 80,
+  "minHighMinutes": 30
+}
